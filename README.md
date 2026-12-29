@@ -1,5 +1,7 @@
 # PETE MCP Gateway
 
+[![checks](https://github.com/Aim67TQ7/pete-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Aim67TQ7/pete-mcp/actions/workflows/ci.yml)
+
 One remote MCP endpoint (`https://mcp.example.com/mcp`, Streamable HTTP) that
 gives every AI client — Claude, Claude Code, ChatGPT, Gemini CLI, Grok/xAI,
 Pete Qwen — the same policy-checked business tools, shared cross-client
