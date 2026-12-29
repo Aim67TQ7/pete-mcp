@@ -12,6 +12,13 @@ Built to `docs/SPEC.md`. Status: deployment-sequence step 2 complete (isolated
 gateway, auth, policy, memory, jobs, reports, connector adapters, tests);
 steps 3–6 are host + credential work (`docs/DEPLOY.md`).
 
+## Deployment
+
+Two ways to run it:
+
+- **Single host:** `docker compose up -d --build` behind a reverse proxy. See [docs/DEPLOY.md](docs/DEPLOY.md).
+- **AWS:** Terraform for ECS Fargate behind a load balancer, with a GitHub Actions pipeline that builds, releases, smoke-tests and rolls back. See [infra/README.md](infra/README.md).
+
 ## Layout
 
 | Path | What |

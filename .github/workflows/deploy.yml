@@ -1,0 +1,95 @@
+name: deploy
+# Builds the image, pushes it to ECR and rolls it out to ECS, then checks the
+# live service. A release that fails its checks is rolled back automatically.
+#
+# The jobs are skipped until the repository variables from `terraform output`
+# are set (see infra/README.md), so a fork or a fresh clone never fails here.
+on:
+  push:
+    branches: [main]
+    paths: ['gateway/**', 'migrations/**', 'Dockerfile', 'requirements.txt', '.github/workflows/deploy.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # short-lived AWS credentials through OIDC; no stored keys
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false   # never interrupt a rollout that is under way
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+  IMAGE: ${{ vars.ECR_REPOSITORY }}:${{ github.sha }}
+
+jobs:
+  test:
+    if: vars.AWS_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt pytest pytest-asyncio
+      - run: python -m pytest -q
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - uses: aws-actions/amazon-ecr-login@v2
+      - name: Build and push
+        run: |
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      CLUSTER: ${{ vars.ECS_CLUSTER }}
+      SERVICE_URL: ${{ vars.SERVICE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Record the running release
+        id: previous
+        run: |
+          for service in gateway worker; do
+            arn=$(aws ecs describe-services --cluster "$CLUSTER" --services "$service" \
+              --query 'services[0].taskDefinition' --output text)
+            echo "$service=$arn" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Roll out the new image
+        run: |
+          for service in gateway worker; do
+            bash infra/scripts/release.sh "$CLUSTER" "$service" "$IMAGE"
+          done
+
+      - name: Wait for the services to settle
+        run: aws ecs wait services-stable --cluster "$CLUSTER" --services gateway worker
+
+      - name: Check the live service
+        run: bash infra/scripts/smoke-test.sh "$SERVICE_URL" "${{ github.sha }}"
+
+      - name: Roll back
+        if: failure()
+        run: |
+          aws ecs update-service --cluster "$CLUSTER" --service gateway \
+            --task-definition "${{ steps.previous.outputs.gateway }}" >/dev/null
+          aws ecs update-service --cluster "$CLUSTER" --service worker \
+            --task-definition "${{ steps.previous.outputs.worker }}" >/dev/null
+          aws ecs wait services-stable --cluster "$CLUSTER" --services gateway worker
+          echo "::error::Release failed its checks and was rolled back to the previous task definitions."

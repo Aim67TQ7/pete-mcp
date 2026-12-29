@@ -1,0 +1,10 @@
+# Copy to terraform.tfvars and adjust. terraform.tfvars is ignored by git.
+region            = "us-east-1"
+environment       = "production"
+github_repository = "Aim67TQ7/pete-mcp"
+
+# certificate_arn = "arn:aws:acm:us-east-1:111111111111:certificate/00000000-0000-0000-0000-000000000000"
+# public_url      = "https://mcp.example.com"
+# alarm_email     = "ops@example.com"
+
+secret_names = ["DATABASE_URL"]

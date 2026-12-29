@@ -29,7 +29,7 @@ old keys should live on.
 
 | Connector | claude.ai state | Gateway requirement |
 |---|---|---|
-| Gmail | connected | Google OAuth client + refresh token per mailbox (`GMAIL_PETE_*`, `GMAIL_LEAN_*`). The claude.ai Gmail connector grant is **not transferable**; the gateway needs its own supported Google OAuth authorization for the actual PETE mailbox, with verified sender identity. |
+| Gmail | connected | Google OAuth client + refresh token per mailbox (`GMAIL_PETE_*`, `GMAIL_OPS_*`). The claude.ai Gmail connector grant is **not transferable**; the gateway needs its own supported Google OAuth authorization for the actual PETE mailbox, with verified sender identity. |
 | Microsoft 365 | connected | Graph app registration, client-credential flow (`MS365_*`). Covers Acme Outlook/SharePoint/Teams reads. |
 | Netlify | connected | Personal access token (`NETLIFY_TOKEN`) — sites_list, site_get, deploys_list back the future sites_preview/release/rollback tools. |
 | Slack | connected | Bot token (`SLACK_BOT_TOKEN`) — auth_test, post_message (write). |
